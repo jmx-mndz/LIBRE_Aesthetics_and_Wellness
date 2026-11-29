@@ -14,7 +14,7 @@ const LIBRE_CONFIG = {
        "Inbound Webhook" URL (Automation > Workflow > trigger: Inbound Webhook).
        After a successful submit, visitors are sent to calendarUrl (if set). */
   ghlFormId: "",
-  formWebhook: "https://services.leadconnectorhq.com/hooks/XTw62xHylj5Ybk9DFjjF/webhook-trigger/37c31abe-5e22-4274-ab5a-96e8e5ff6b45",
+  formWebhook: "https://services.leadconnectorhq.com/hooks/XTw62xHylj5Ybk9DFjjF/webhook-trigger/ee09c692-a351-432f-9e3b-6469345cbd07",
 
   // Your NEW GHL calendar link (shown after the form, and as "book directly").
   // FREE calendar: free photo assessment + free Patient Care Coordinator call
