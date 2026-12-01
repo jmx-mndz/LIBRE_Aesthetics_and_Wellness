@@ -24,6 +24,10 @@ const LIBRE_CONFIG = {
   // PAID calendar: consultation with Dr. Thomas, $75 charged at booking (payment mode Live).
   doctorCalendarUrl: "https://api.leadconnectorhq.com/widget/booking/OXGJrwDU7IHIWrmbbTcq",
 
+  // COCOA BEACH calendar (Tuesdays 3-6 PM, Cape Canaveral): paste its booking link between the quotes.
+  // Until it is set, Dr. Thomas + Cocoa Beach bookings open doctorCalendarUrl above.
+  cocoaCalendarUrl: "",
+
   // DreamSculpt Academy: paste the link between the quotes when it is ready.
   // The DreamSculpt buttons switch on automatically (until then they show "Link coming soon").
   dreamSculptUrl: "",
@@ -96,7 +100,7 @@ const LIBRE_CONFIG = {
     "units": "unidades", "min": "min", "Remove": "Quitar", "Ask": "Consultar", "Price at consultation": "Precio en la consulta",
     "Fewer": "Menos", "More": "Más", "Added to your estimate": "Agregado a su estimado", "Removed from your estimate": "Quitado de su estimado",
     "/ month": "/ mes", "Train station": "Estación de tren",
-    "Choose a time next. We’ll also text you a secure link to upload your photos.": "Luego elija un horario. También le enviaremos un enlace seguro para subir sus fotos.",
+    "Choose a time next. We’ll also text you how to send your photos.": "Luego elija un horario. También le enviaremos por texto cómo mandar sus fotos.",
     "You’ll pick your time and pay the $75 online. It’s applied to your treatment.": "Elegirá su horario y pagará los $75 en línea. Se aplican a su tratamiento.", "item": "artículo", "items": "artículos", "Estimate": "Estimado",
     "Please enter your first name.": "Por favor escriba su nombre.",
     "Please enter your last name.": "Por favor escriba su apellido.",
@@ -104,7 +108,7 @@ const LIBRE_CONFIG = {
     "Please enter a valid email.": "Por favor escriba un correo electrónico válido.",
     "Please complete the highlighted fields.": "Por favor complete los campos señalados.",
     "Sending…": "Enviando…",
-    "We’ll text you a secure link to upload your photos.": "Le enviaremos por texto un enlace seguro para subir sus fotos.",
+    "We’ll also text you how to send your photos.": "También le enviaremos por texto cómo mandar sus fotos.",
     "Meet in person, by phone or virtually. No cost.": "En persona, por teléfono o virtual. Sin costo.",
     "The $75 fee is applied to your treatment.": "La tarifa de $75 se aplica a su tratamiento.",
     "Our online form is being connected. Please call or text ": "Nuestro formulario en línea se está conectando. Por favor llame o escriba al ",
@@ -834,7 +838,7 @@ const LIBRE_CONFIG = {
     const syncConsult = () => {
       if (!consultSel || !consultHint) return;
       const i = consultSel.selectedIndex;
-      consultHint.textContent = i === 0 ? t("Choose a time next. We’ll also text you a secure link to upload your photos.")
+      consultHint.textContent = i === 0 ? t("Choose a time next. We’ll also text you how to send your photos.")
         : i === 1 ? t("Meet in person, by phone or virtually. No cost.")
         : t("You’ll pick your time and pay the $75 online. It’s applied to your treatment.");
     };
@@ -844,6 +848,10 @@ const LIBRE_CONFIG = {
       if (c && c in CONSULT_MAP) consultSel.selectedIndex = CONSULT_MAP[c];
       consultSel.addEventListener("change", syncConsult); syncConsult();
     }
+    // Cocoa Beach: show what is (and isn't) offered there
+    const locSel = form.location, locHint = $("[data-location-hint]", form);
+    const isCocoa = () => !!(locSel && /^Cocoa/.test(locSel.value));
+    if (locSel && locHint) { const syncLoc = () => { locHint.hidden = !isCocoa(); }; locSel.addEventListener("change", syncLoc); syncLoc(); }
     if (qs.get("transport")) {
       if (transportBox) { transportBox.checked = true; transportBox.closest("[data-transport]").classList.add("is-flag"); }
       const tc = checks.find((x) => x.dataset.key === "transport"); if (tc) tc.checked = true;
@@ -918,9 +926,11 @@ const LIBRE_CONFIG = {
         }
         inds.forEach((li) => { const k = +li.dataset.stepInd; li.classList.toggle("is-done", k < 3); li.classList.toggle("is-active", k === 3); });
         const isDoctor = consultSel && consultSel.selectedIndex === 2;
-        const calUrl = isDoctor ? LIBRE_CONFIG.doctorCalendarUrl : LIBRE_CONFIG.calendarUrl;
+        const cocoa = isDoctor && isCocoa();
+        const calUrl = isDoctor ? ((cocoa && LIBRE_CONFIG.cocoaCalendarUrl) || LIBRE_CONFIG.doctorCalendarUrl) : LIBRE_CONFIG.calendarUrl;
         $("[data-cal-note-free]", card).hidden = isDoctor;
-        $("[data-cal-note-paid]", card).hidden = !isDoctor;
+        $("[data-cal-note-paid]", card).hidden = !isDoctor || cocoa;
+        const cocoaNote = $("[data-cal-note-cocoa]", card); if (cocoaNote) cocoaNote.hidden = !cocoa;
         const box = $("[data-cal-embed]", card);
         if (calUrl && box) {
           const id = calUrl.split("/").pop();
