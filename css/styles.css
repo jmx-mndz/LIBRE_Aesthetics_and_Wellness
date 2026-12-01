@@ -2595,3 +2595,8 @@ a.float-card { text-decoration: none; color: inherit; }
 }
 @media (max-width: 1023px) and (min-width: 761px) { .topbar__tour { border-left: 0; padding-left: 0; } }
 @media (min-width: 761px) { .topbar__addr { margin-right: 0 !important; } }
+
+/* v27: what is offered at the Cocoa Beach clinic */
+.location-card__note { font-size: var(--fs-sm); color: var(--muted); line-height: 1.55; margin: -.6rem 0 1.2rem; }
+.field__hint[hidden] { display: none; }
+.field__hint--loc { margin-top: -.4rem; }
