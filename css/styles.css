@@ -2600,3 +2600,21 @@ a.float-card { text-decoration: none; color: inherit; }
 .location-card__note { font-size: var(--fs-sm); color: var(--muted); line-height: 1.55; margin: -.6rem 0 1.2rem; }
 .field__hint[hidden] { display: none; }
 .field__hint--loc { margin-top: -.4rem; }
+
+/* v28: Book page — "How can we help you?" first step */
+.path-grid { display: grid; gap: .8rem; margin-top: .4rem; }
+.path-opt { display: grid; grid-template-columns: auto 1fr auto; gap: 1rem; align-items: center; width: 100%; text-align: left; padding: 1.15rem 1.2rem; border-radius: var(--radius); border: 1px solid var(--line-strong); background: var(--field); color: inherit; font: inherit; cursor: pointer; transition: border-color .35s, transform .35s var(--ease), box-shadow .35s; }
+.path-opt:hover { border-color: rgba(176,136,104,.6); transform: translateY(-2px); box-shadow: 0 10px 28px -18px rgba(10,70,88,.45); }
+.path-opt:focus-visible { outline: 1.5px solid var(--gold-300); outline-offset: 3px; }
+.path-opt__ic { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: rgba(176,136,104,.12); color: var(--gold); }
+.path-opt__ic svg { width: 22px; height: 22px; }
+.path-opt strong { display: block; font-family: var(--font-serif); font-size: 1.25rem; font-weight: 500; color: var(--heading); line-height: 1.2; }
+.path-opt small { display: block; margin-top: .2rem; font-size: .8rem; color: var(--muted); line-height: 1.45; }
+.path-opt > svg { width: 18px; height: 18px; color: var(--gold); }
+.treat-note { margin-top: 1rem; padding: 1rem 1.1rem; border-radius: var(--radius-sm); border: 1px solid rgba(176,136,104,.35); background: rgba(176,136,104,.08); }
+.treat-note p { font-size: .88rem; margin: 0 0 .7rem; }
+.link-btn { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+#f-treatment option[hidden] { display: none; }
+@media (max-width: 520px) { .path-opt { padding: 1rem; gap: .8rem; } .path-opt__ic { width: 40px; height: 40px; } .path-opt strong { font-size: 1.1rem; } }
+.form-card .path-grid { grid-template-columns: 1fr; }
+[data-only][hidden], .step-panel[hidden] { display: none !important; }
