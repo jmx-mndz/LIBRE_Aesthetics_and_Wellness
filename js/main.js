@@ -26,7 +26,18 @@ const LIBRE_CONFIG = {
 
   // COCOA BEACH calendar (Tuesdays 3-6 PM, Cape Canaveral): paste its booking link between the quotes.
   // Until it is set, Dr. Thomas + Cocoa Beach bookings open doctorCalendarUrl above.
-  cocoaCalendarUrl: "",
+  cocoaCalendarUrl: "https://api.leadconnectorhq.com/widget/booking/ayO9NJ8QpRxGxwrEq5qq",
+
+  // TREATMENT calendars ("Book a treatment" on the Book page). Paste each booking link between the quotes.
+  // Until a link is set, the patient submits the form and the team texts them to confirm a time.
+  treatmentCalendars: {
+    sebastian: "https://api.leadconnectorhq.com/widget/booking/U7r3x6l8wG4KkCxZOEUw",
+    cocoa: "https://api.leadconnectorhq.com/widget/booking/D04GviyA5nqnUmmpzuho"
+  },
+  // Optional: a separate booking link for one treatment, by its key (for example  iv: "https://...").
+  // Keys: neurotoxin, filler, facial-express, facial, microderm, peel, ipl, laser-hair, rf-microneedling,
+  // fractional, diosculpt, rf, iv, nad, vitamin, massage, other
+  treatmentLinks: {},
 
   // DreamSculpt Academy: paste the link between the quotes when it is ready.
   // The DreamSculpt buttons switch on automatically (until then they show "Link coming soon").
@@ -108,6 +119,12 @@ const LIBRE_CONFIG = {
     "Please enter a valid email.": "Por favor escriba un correo electrónico válido.",
     "Please complete the highlighted fields.": "Por favor complete los campos señalados.",
     "Sending…": "Enviando…",
+    "Please choose a treatment.": "Por favor elija un tratamiento.",
+    "A free phone call with our Patient Care Coordinator.": "Una llamada gratuita con nuestra Coordinadora de Atención al Paciente.",
+    "Tell us about your goals (optional)": "Cuéntenos sus objetivos (opcional)",
+    "Anything we should know? (optional)": "¿Algo que debamos saber? (opcional)",
+    "Thank you, <em>we’ll be in touch</em>": "Gracias, <em>le contactaremos pronto</em>",
+    "Thank you, <em>now choose your time</em>": "Gracias, <em>ahora elija su horario</em>",
     "We’ll also text you how to send your photos.": "También le enviaremos por texto cómo mandar sus fotos.",
     "Meet in person, by phone or virtually. No cost.": "En persona, por teléfono o virtual. Sin costo.",
     "The $75 fee is applied to your treatment.": "La tarifa de $75 se aplica a su tratamiento.",
@@ -798,15 +815,31 @@ const LIBRE_CONFIG = {
     const svcErr = $("[data-service-error]", form);
     const picker = $("[data-picker]", form);
     const transportBox = $('[data-transport] input', form);
+    const locSel = form.location, locHint = $("[data-location-hint]", form);
+    const msgLabel = $("[data-msg-label]", form);
+    // show only the fields that fit the chosen path
+    function syncPath() {
+      const consult = path !== "treatment";
+      $$('[data-only="consult"]', form).forEach((el) => { el.hidden = !consult; });
+      const doctor = consult && form.consult_type && form.consult_type.selectedIndex === 2;
+      $$('[data-only="doctor"]', form).forEach((el) => { el.hidden = !doctor; });
+      if (locHint) locHint.hidden = !(doctor && locSel && /^Cocoa/.test(locSel.value));
+      if (msgLabel) msgLabel.textContent = consult ? t("Tell us about your goals (optional)") : t("Anything we should know? (optional)");
+    }
     const selected = () => checks.filter((c) => c.checked);
     const labelOf = (c) => { const st = c.closest("label").querySelector("strong"); return (st ? st.textContent : c.closest("label").textContent).trim(); };
+    // steps: 0 = how can we help, 1 = consultation services, 4 = treatment, 5 = returning patient, 2 = details
+    let path = "consult";
+    const IND = { 0: 1, 1: 1, 4: 1, 5: 1, 2: 2 };
     const goStep = (n, move = true) => {
       panels.forEach((p) => { const on = +p.dataset.step === n; p.hidden = !on; p.classList.toggle("is-active", on); });
-      inds.forEach((li) => { const k = +li.dataset.stepInd; li.classList.toggle("is-active", k === n); li.classList.toggle("is-done", k < n); });
+      const ind = IND[n] || n;
+      inds.forEach((li) => { const k = +li.dataset.stepInd; li.classList.toggle("is-active", k === ind); li.classList.toggle("is-done", k < ind); });
+      if (n === 2) syncPath();
       if (!move) return;
       const top = card.getBoundingClientRect().top;
       if (top < 0 || top > window.innerHeight * 0.5) window.scrollTo({ top: window.scrollY + top - 110, behavior: reduceMotion ? "auto" : "smooth" });
-      setTimeout(() => { const f = n === 2 ? form.first_name : checks[0]; if (f) f.focus({ preventScroll: true }); }, 420);
+      setTimeout(() => { const f = n === 2 ? form.first_name : n === 1 ? checks[0] : n === 4 ? form.treatment_requested : $(".path-opt", form); if (f) f.focus({ preventScroll: true }); }, 420);
     };
     const syncChosen = () => {
       const S = estSummary();
@@ -816,7 +849,7 @@ const LIBRE_CONFIG = {
     };
     const toStep2 = () => {
       if (!selected().length && !estSummary().count) { svcErr.textContent = t("Please choose at least one service or treatment."); return; }
-      svcErr.textContent = ""; syncChosen(); goStep(2);
+      svcErr.textContent = ""; path = "consult"; syncChosen(); goStep(2);
     };
     checks.forEach((c) => c.addEventListener("change", () => {
       svcErr.textContent = "";
@@ -831,7 +864,49 @@ const LIBRE_CONFIG = {
       syncChosen();
     });
     const next = $("[data-next]", form); if (next) next.addEventListener("click", toStep2);
-    $$("[data-back]", form).forEach((b) => b.addEventListener("click", () => goStep(1)));
+    $$("[data-back]", form).forEach((b) => b.addEventListener("click", () => goStep(path === "treatment" ? 4 : 1)));
+
+    /* Book a treatment */
+    const treatSel = form.treatment_requested, treatErr = $("[data-treat-error]", form);
+    const treatNote = $("[data-treat-consult]", form), treatCocoaHint = $("[data-treat-cocoa-hint]", form);
+    const treatLocs = $$('input[name="treat_location"]', form);
+    const treatCocoa = () => { const r = treatLocs.find((x) => x.checked); return !!(r && /^Cocoa/.test(r.value)); };
+    const treatOpt = () => (treatSel ? treatSel.options[treatSel.selectedIndex] : null);
+    const syncTreat = () => {
+      if (!treatSel) return;
+      const cocoa = treatCocoa();
+      $$("option[data-key]", treatSel).forEach((o) => { o.disabled = cocoa && !o.dataset.cocoa; o.hidden = o.disabled; });
+      if (treatOpt() && treatOpt().disabled) treatSel.selectedIndex = 0;
+      if (treatCocoaHint) treatCocoaHint.hidden = !cocoa;
+      const o = treatOpt();
+      if (treatNote) treatNote.hidden = !(o && o.dataset.consult);
+      if (treatErr && o && o.value) treatErr.textContent = "";
+    };
+    if (treatSel) { treatSel.addEventListener("change", syncTreat); treatLocs.forEach((r) => r.addEventListener("change", syncTreat)); }
+    const TREAT_PILLAR = { endolift: "endolift", "first-injectable": "face", threads: "face", "fat-transfer": "face", tattoo: "tattoo", "gold-incision": "body", "weight-loss": "wellness", ladylift: "wellness", hair: "hair" };
+    const toTreatDetails = () => {
+      const o = treatOpt();
+      if (!o || !o.value) { if (treatErr) treatErr.textContent = t("Please choose a treatment."); return; }
+      if (o.dataset.consult) { if (treatNote) treatNote.hidden = false; return; }
+      path = "treatment";
+      chosen.textContent = o.value + " · " + (treatCocoa() ? "Cocoa Beach" : "Sebastian");
+      if (chosenEst) chosenEst.hidden = true;
+      goStep(2);
+    };
+    const tn = $("[data-treat-next]", form); if (tn) tn.addEventListener("click", toTreatDetails);
+    const toConsultFromTreat = () => {
+      const o = treatOpt(), k = o && TREAT_PILLAR[o.dataset.key];
+      if (k) { const c = checks.find((x) => x.dataset.key === k); if (c) c.checked = true; }
+      if (consultSel) { consultSel.selectedIndex = 2; syncConsult(); }
+      if (locSel && treatCocoa()) locSel.value = "Cocoa Beach / Cape Canaveral (Tuesdays)";
+      path = "consult"; syncChosen(); goStep(1);
+    };
+    $$("[data-to-consult]", form).forEach((b) => b.addEventListener("click", toConsultFromTreat));
+    $$("[data-path]", form).forEach((b) => b.addEventListener("click", () => {
+      const p = b.dataset.path; path = p === "treatment" ? "treatment" : "consult";
+      goStep(p === "treatment" ? 4 : p === "returning" ? 5 : 1);
+    }));
+    $$("[data-to-path]", form).forEach((b) => b.addEventListener("click", () => goStep(0)));
 
     const consultSel = form.consult_type, consultHint = $("[data-consult-hint]", form);
     const CONSULT_MAP = { photo: 0, coordinator: 1, doctor: 2 };
@@ -839,8 +914,9 @@ const LIBRE_CONFIG = {
       if (!consultSel || !consultHint) return;
       const i = consultSel.selectedIndex;
       consultHint.textContent = i === 0 ? t("Choose a time next. We’ll also text you how to send your photos.")
-        : i === 1 ? t("Meet in person, by phone or virtually. No cost.")
+        : i === 1 ? t("A free phone call with our Patient Care Coordinator.")
         : t("You’ll pick your time and pay the $75 online. It’s applied to your treatment.");
+      syncPath();
     };
     const qs = new URLSearchParams(location.search);
     if (consultSel) {
@@ -848,10 +924,9 @@ const LIBRE_CONFIG = {
       if (c && c in CONSULT_MAP) consultSel.selectedIndex = CONSULT_MAP[c];
       consultSel.addEventListener("change", syncConsult); syncConsult();
     }
-    // Cocoa Beach: show what is (and isn't) offered there
-    const locSel = form.location, locHint = $("[data-location-hint]", form);
+    // Location only matters for Dr. Thomas (free options are phone calls). Cocoa Beach: show what is offered there.
     const isCocoa = () => !!(locSel && /^Cocoa/.test(locSel.value));
-    if (locSel && locHint) { const syncLoc = () => { locHint.hidden = !isCocoa(); }; locSel.addEventListener("change", syncLoc); syncLoc(); }
+    if (locSel) locSel.addEventListener("change", syncPath);
     if (qs.get("transport")) {
       if (transportBox) { transportBox.checked = true; transportBox.closest("[data-transport]").classList.add("is-flag"); }
       const tc = checks.find((x) => x.dataset.key === "transport"); if (tc) tc.checked = true;
@@ -859,6 +934,22 @@ const LIBRE_CONFIG = {
     (qs.get("service") || "").split(",").filter(Boolean).forEach((k) => { const c = checks.find((x) => x.dataset.key === k || x.value === k); if (c) c.checked = true; });
     if (picker && qs.get("est") && !estSummary().count) picker.open = true;
     renderEst(); syncChosen();
+
+    // Which step to open first: links to a pillar, a consultation type, transport or an estimate open the consultation path;
+    // ?path=treatment&treatment=iv&loc=cocoa (or ?service=iv) opens "Book a treatment"; plain book.html asks first.
+    {
+      const svc = (qs.get("service") || "").split(",").filter(Boolean);
+      const treatKey = qs.get("treatment") || svc.find((k) => !checks.some((x) => x.dataset.key === k || x.value === k) && treatSel && $(`option[data-key="${k}"]`, treatSel));
+      const want = qs.get("path");
+      if (qs.get("loc") === "cocoa") { const r = treatLocs.find((x) => /^Cocoa/.test(x.value)); if (r) r.checked = true; }
+      syncTreat();
+      if (want === "treatment" || treatKey) {
+        if (treatKey && treatSel) { const o = $(`option[data-key="${treatKey}"]`, treatSel); if (o && !o.disabled) treatSel.value = o.value; }
+        syncTreat(); path = "treatment"; goStep(4, false);
+      } else if (want === "returning") goStep(5, false);
+      else if (want === "consult" || selected().length || qs.get("consult") || qs.get("transport") || qs.get("est") || estSummary().count) { path = "consult"; goStep(1, false); }
+      else goStep(0, false);
+    }
 
     // Option A: replace with the native GHL form if an ID is set
     if (LIBRE_CONFIG.ghlFormId) {
@@ -900,7 +991,8 @@ const LIBRE_CONFIG = {
       status.classList.remove("is-error");
       if (form.website.value) return; // honeypot
       const S = estSummary();
-      if (!selected().length && !S.count) { goStep(1); svcErr.textContent = t("Please choose at least one service or treatment."); return; }
+      const isTreat = path === "treatment";
+      if (!isTreat && !selected().length && !S.count) { goStep(1); svcErr.textContent = t("Please choose at least one service or treatment."); return; }
       if (!validate()) { status.textContent = t("Please complete the highlighted fields."); status.classList.add("is-error"); const bad = $(".has-error input", form); if (bad) bad.focus(); return; }
       const fd = new FormData(form);
       const data = {};
@@ -917,6 +1009,23 @@ const LIBRE_CONFIG = {
       data.source = "Website — " + document.title;
       data.page_url = location.href;
       data.language = LANG === "es" ? "Spanish" : "English";
+      const tOpt = treatOpt();
+      const tLoc = (treatLocs.find((x) => x.checked) || {}).value || "Sebastian";
+      delete data.treat_location;
+      if (isTreat) {
+        // "Book a treatment": W1 sees booking_type = Treatment and skips the consultation checks
+        data.booking_type = "Treatment";
+        data.treatment_requested = tOpt ? tOpt.value : "";
+        data.services = data.service = data.treatment_requested;
+        data.service_key = "treatment";
+        data.selected_treatments = ""; data.estimate_total = ""; data.estimate_monthly = "";
+        data.location = tLoc;
+        delete data.consult_type; delete data.timeline; delete data.financing_interest;
+      } else {
+        data.booking_type = "Consultation";
+        data.treatment_requested = "";
+        if (!(consultSel && consultSel.selectedIndex === 2)) data.location = "Phone call";
+      }
       const btn = $("button[type=submit]", form);
       btn.disabled = true; btn.dataset.label = btn.innerHTML; btn.textContent = t("Sending…");
       try {
@@ -925,17 +1034,25 @@ const LIBRE_CONFIG = {
           await fetch(LIBRE_CONFIG.formWebhook, { method: "POST", mode: "no-cors", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(data).toString() }).catch(() => {});
         }
         inds.forEach((li) => { const k = +li.dataset.stepInd; li.classList.toggle("is-done", k < 3); li.classList.toggle("is-active", k === 3); });
-        const isDoctor = consultSel && consultSel.selectedIndex === 2;
+        const isDoctor = !isTreat && consultSel && consultSel.selectedIndex === 2;
         const cocoa = isDoctor && isCocoa();
-        const calUrl = isDoctor ? ((cocoa && LIBRE_CONFIG.cocoaCalendarUrl) || LIBRE_CONFIG.doctorCalendarUrl) : LIBRE_CONFIG.calendarUrl;
-        $("[data-cal-note-free]", card).hidden = isDoctor;
-        $("[data-cal-note-paid]", card).hidden = !isDoctor || cocoa;
-        const cocoaNote = $("[data-cal-note-cocoa]", card); if (cocoaNote) cocoaNote.hidden = !cocoa;
+        const tc = LIBRE_CONFIG.treatmentCalendars || {};
+        const treatUrl = isTreat ? (((LIBRE_CONFIG.treatmentLinks || {})[tOpt && tOpt.dataset.key]) || (/^Cocoa/.test(tLoc) ? tc.cocoa : tc.sebastian) || "") : "";
+        const calUrl = isTreat ? treatUrl : isDoctor ? ((cocoa && LIBRE_CONFIG.cocoaCalendarUrl) || LIBRE_CONFIG.doctorCalendarUrl) : LIBRE_CONFIG.calendarUrl;
+        const show = (sel, on) => { const el = $(sel, card); if (el) el.hidden = !on; };
+        show("[data-cal-note-free]", !isTreat && !isDoctor);
+        show("[data-cal-note-paid]", isDoctor && !cocoa);
+        show("[data-cal-note-cocoa]", cocoa);
+        show("[data-cal-note-treat]", isTreat && !!treatUrl);
+        show("[data-cal-note-treat-none]", isTreat && !treatUrl);
+        const h2 = $(".form-success h2", card);
+        if (h2) h2.innerHTML = isTreat && !treatUrl ? t("Thank you, <em>we’ll be in touch</em>") : t("Thank you, <em>now choose your time</em>");
+        const box0 = $("[data-cal-embed]", card); if (box0) box0.innerHTML = "";
         const box = $("[data-cal-embed]", card);
         if (calUrl && box) {
           const id = calUrl.split("/").pop();
           const q = new URLSearchParams({ first_name: data.first_name, last_name: data.last_name, email: data.email, phone: data.phone });
-          box.innerHTML = `<iframe src="${calUrl}?${q.toString()}" allow="payment" style="width:100%;border:none;overflow:hidden;min-height:760px" scrolling="no" id="${id}_${Date.now()}" title="${isDoctor ? "Consultation with Dr. Thomas" : "LIBRE free visit"}"></iframe>`;
+          box.innerHTML = `<iframe src="${calUrl}?${q.toString()}" allow="payment" style="width:100%;border:none;overflow:hidden;min-height:760px" scrolling="no" id="${id}_${Date.now()}" title="${isTreat ? "LIBRE treatment booking" : isDoctor ? "Consultation with Dr. Thomas" : "LIBRE free visit"}"></iframe>`;
           if (!document.querySelector('script[src*="form_embed.js"]')) loadScript("https://link.msgsndr.com/js/form_embed.js");
         }
         card.classList.add("is-sent");
