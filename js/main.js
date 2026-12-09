@@ -41,7 +41,7 @@ const LIBRE_CONFIG = {
 
   // DreamSculpt Academy: paste the link between the quotes when it is ready.
   // The DreamSculpt buttons switch on automatically (until then they show "Link coming soon").
-  dreamSculptUrl: "",
+  dreamSculptUrl: "https://dreamsculptacademy.com/",
 
   // GHL chat widget (already live on the current site)
   chatWidgetId: "6b055c14f04219e8b659de35",
@@ -1292,6 +1292,23 @@ const LIBRE_CONFIG = {
       a.classList.remove("is-soon"); a.removeAttribute("aria-disabled");
       const soon = $("[data-soon]", a); if (soon) soon.remove();
     } else a.addEventListener("click", (e) => e.preventDefault());
+  });
+
+
+  /* ---------- DreamSculpt button: light that follows the pointer ---------- */
+  if (window.matchMedia("(hover: hover)").matches) {
+    $$(".ds-btn").forEach((b) => {
+      b.addEventListener("pointermove", (e) => {
+        const r = b.getBoundingClientRect();
+        b.style.setProperty("--mx", ((e.clientX - r.left) / r.width) * 100 + "%");
+        b.style.setProperty("--my", ((e.clientY - r.top) / r.height) * 100 + "%");
+      });
+    });
+  }
+  /* DreamSculpt band: start the dust and seal only while visible */
+  $$("[data-ds-band]").forEach((band) => {
+    if (!("IntersectionObserver" in window)) { band.classList.add("is-live"); return; }
+    new IntersectionObserver((en) => en.forEach((x) => band.classList.toggle("is-live", x.isIntersecting)), { rootMargin: "100px" }).observe(band);
   });
 
   $$("[data-year]").forEach((el) => (el.textContent = new Date().getFullYear()));
